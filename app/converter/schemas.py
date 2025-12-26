@@ -14,12 +14,12 @@ class APIKeyOut(BaseModel):
 class CreditResquestCreate(BaseModel):
     credits_requested: int
 
-class CreditResquestOut(BaseModel):
+class CreditRequestOut(BaseModel):
     id: int
     user_id: int
     credits_requested:int
     status: str
-    create_at: datetime
+    created_at: datetime
     model_config = {
         'from_attributes': True
     }

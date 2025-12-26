@@ -27,7 +27,7 @@ async def get_user_api_key(session: AsyncSession, user: User):
 
 
 async def get_or_create_user_credits(session: AsyncSession, user_id: int):
-    credits_obj = await session.scalar(select(UserCredit).where(UserCredit.id ==  user_id))
+    credits_obj = await session.scalar(select(UserCredit).where(UserCredit.user_id ==  user_id))
     if not credits_obj:
         # CREATE USER CREDITS
         credits_obj = UserCredit(user_id= user_id, credits=10)
@@ -37,4 +37,27 @@ async def get_or_create_user_credits(session: AsyncSession, user_id: int):
     return credits_obj
 
 
-    
+async def get_credit_request_list(session: AsyncSession, user: User):
+    result = await session.scalars(select(CreditRequest).order_by(CreditRequest.created_at.desc()))
+    return result.all()
+
+async def submit_credit_request(session: AsyncSession, user: User, credit: int):
+    req = CreditRequest(user_id= user.id, credits_requested=credit, status="pending")
+    session.add(req)
+    await session.commit()
+    await session.refresh(req)
+    return req
+
+async def approve_credit_request(session: AsyncSession, request_id: int):
+    req = await session.get(CreditRequest, request_id)
+    if not req:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Request not Found")
+    if req.status != "pending":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Already Processed")
+    credits_obj = await get_or_create_user_credits(session, req.user_id)
+    credits_obj.credits += req.credits_requested
+    req.status = "approved"
+    session.add(req)
+    await session.commit()
+    await session.refresh(req)
+    return req
